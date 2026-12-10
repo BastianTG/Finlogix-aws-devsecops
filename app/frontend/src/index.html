@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LogixPortal · FinLogix Austral</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>LogixPortal</h1>
+    <p>Portal de consulta y liquidaciones — FinLogix Austral</p>
+
+    <section class="card">
+      <h2>Estado del servicio</h2>
+      <button id="btn-health" type="button">Verificar /health</button>
+      <pre id="health-output">Sin consultar</pre>
+    </section>
+
+    <section class="card">
+      <h2>Acceso</h2>
+      <form id="login-form">
+        <label>Usuario <input type="text" name="username" required /></label>
+        <label>Contraseña <input type="password" name="password" required /></label>
+        <button type="submit">Iniciar sesión</button>
+      </form>
+      <pre id="auth-output"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Liquidaciones</h2>
+      <button id="btn-liquidaciones" type="button">Cargar liquidaciones</button>
+      <pre id="liquidaciones-output"></pre>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
