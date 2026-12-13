@@ -8,6 +8,8 @@
   --accent-hover: #0a4650;
   --code-bg: #101820;
   --code-ink: #e6edf3;
+  --ok: #2e9e5b;
+  --error: #e05252;
 }
 
 * {
@@ -30,6 +32,11 @@ body {
   gap: 18px;
 }
 
+.app-header {
+  display: grid;
+  gap: 8px;
+}
+
 h1 {
   margin: 0;
   font-size: 1.8rem;
@@ -43,6 +50,35 @@ h2 {
 p {
   margin: 4px 0 0;
   color: var(--muted);
+}
+
+.session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #e6ebef;
+  color: var(--muted);
+}
+
+.badge[data-state="success"] {
+  background: #d5f2df;
+  color: #0b6b32;
+}
+
+.badge[data-state="error"] {
+  background: #fbdcdc;
+  color: #a11919;
 }
 
 .card {
@@ -88,10 +124,32 @@ button {
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
-button:hover {
+button:hover:not(:disabled) {
   background: var(--accent-hover);
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  margin-top: 0;
+}
+
+button.secondary:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button[data-loading="true"] {
+  cursor: progress;
 }
 
 pre {
@@ -105,4 +163,21 @@ pre {
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
+  min-height: 1.2em;
+}
+
+pre:empty {
+  display: none;
+}
+
+pre[data-state="loading"] {
+  color: #9fb0bf;
+}
+
+pre[data-state="success"] {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+
+pre[data-state="error"] {
+  box-shadow: inset 3px 0 0 var(--error);
 }

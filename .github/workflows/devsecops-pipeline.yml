@@ -1,0 +1,162 @@
+name: DevSecOps FinLogix
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  STACK_NAME: finlogix
+  ECR_STACK_NAME: finlogix-ecr
+
+jobs:
+  gitleaks:
+    name: Gate 1 - Gitleaks (secretos)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # historial completo, no solo el último commit
+      - name: Escanear secretos
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git /repo --redact --verbose
+
+  iac:
+    name: Gate 2 - cfn-lint + Checkov (CloudFormation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Instalar herramientas
+        run: pip install cfn-lint==1.63.0 checkov==3.4.14
+      - name: Exigir la plantilla principal
+        run: |
+          test -s infra/templates/template.yaml || {
+            echo "::error::Falta infra/templates/template.yaml"; exit 1; }
+      - name: cfn-lint
+        run: cfn-lint infra/templates/*.yaml
+      - name: Checkov
+        run: checkov --directory infra/templates --framework cloudformation
+
+  tests:
+    name: Pruebas del backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm test
+        working-directory: app/backend
+
+  trivy:
+    name: Gate 3 - Trivy (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construir imagen
+        run: docker build -t finlogix-${{ matrix.service }}:${{ github.sha }} app/${{ matrix.service }}
+      - name: Bloquear vulnerabilidades CRITICAL
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 \
+            image --scanners vuln --severity CRITICAL --exit-code 1 --no-progress \
+            finlogix-${{ matrix.service }}:${{ github.sha }}
+      # Se guarda la imagen ya analizada: el despliegue publica esta misma, no otra reconstruida.
+      - name: Guardar imagen analizada
+        run: docker save finlogix-${{ matrix.service }}:${{ github.sha }} | gzip > ${{ matrix.service }}.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image-${{ matrix.service }}
+          path: ${{ matrix.service }}.tar.gz
+          retention-days: 1
+
+  deploy:
+    name: Despliegue en AWS
+    needs: [gitleaks, iac, tests, trivy]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-finlogix
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      # Credenciales temporales de AWS Academy guardadas como GitHub Secrets.
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Crear repositorios ECR
+        run: |
+          aws cloudformation deploy --stack-name "$ECR_STACK_NAME" \
+            --template-file infra/templates/ecr.yaml --no-fail-on-empty-changeset
+
+      - name: Login en ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: image-*
+          merge-multiple: true
+
+      - name: Publicar imágenes
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          for service in backend frontend; do
+            repo="finlogix-$service"
+            # Los tags son inmutables: al re-ejecutar el mismo commit no se vuelve a publicar.
+            if aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
+              echo "$repo:$GITHUB_SHA ya existe"
+              continue
+            fi
+            gunzip -c "$service.tar.gz" | docker load
+            docker tag "$repo:$GITHUB_SHA" "$REGISTRY/$repo:$GITHUB_SHA"
+            docker push "$REGISTRY/$repo:$GITHUB_SHA"
+          done
+
+      - name: Desplegar stack principal
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          aws cloudformation deploy --stack-name "$STACK_NAME" \
+            --template-file infra/templates/template.yaml \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              BackendImage="$REGISTRY/finlogix-backend:$GITHUB_SHA" \
+              FrontendImage="$REGISTRY/finlogix-frontend:$GITHUB_SHA"
+
+      - name: Prueba de operación por el DNS del ALB
+        run: |
+          dns=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='AlbDnsName'].OutputValue" --output text)
+          test -n "$dns" || { echo "::error::El stack no expone el output AlbDnsName"; exit 1; }
+          check() { # ruta, código esperado
+            for i in $(seq 1 30); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://$dns$1" || true)
+              [ "$code" = "$2" ] && { echo "$1 -> $code"; return 0; }
+              sleep 10
+            done
+            echo "::error::$1 respondió $code (se esperaba $2)"; return 1
+          }
+          check / 200
+          check /health 200
+          check /api/v1/liquidaciones 401
+          echo "Portal: http://$dns" >> "$GITHUB_STEP_SUMMARY"

@@ -3,34 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
   <title>LogixPortal · FinLogix Austral</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <main class="container">
-    <h1>LogixPortal</h1>
-    <p>Portal de consulta y liquidaciones — FinLogix Austral</p>
+    <header class="app-header">
+      <h1>LogixPortal</h1>
+      <p>Portal de consulta y liquidaciones — FinLogix Austral</p>
+      <div class="session">
+        <span id="session-state" class="badge" data-state="idle" aria-live="polite">Sin sesión</span>
+        <button id="btn-logout" type="button" class="secondary" disabled>Cerrar sesión</button>
+      </div>
+    </header>
 
     <section class="card">
       <h2>Estado del servicio</h2>
       <button id="btn-health" type="button">Verificar /health</button>
-      <pre id="health-output">Sin consultar</pre>
+      <pre id="health-output" aria-live="polite" data-state="idle">Sin consultar</pre>
     </section>
 
     <section class="card">
       <h2>Acceso</h2>
-      <form id="login-form">
-        <label>Usuario <input type="text" name="username" required /></label>
-        <label>Contraseña <input type="password" name="password" required /></label>
+      <form id="login-form" autocomplete="on">
+        <label for="username">Usuario
+          <input id="username" type="text" name="username" autocomplete="username" required />
+        </label>
+        <label for="password">Contraseña
+          <input id="password" type="password" name="password" autocomplete="current-password" required />
+        </label>
         <button type="submit">Iniciar sesión</button>
       </form>
-      <pre id="auth-output"></pre>
+      <pre id="auth-output" aria-live="polite" data-state="idle"></pre>
     </section>
 
     <section class="card">
       <h2>Liquidaciones</h2>
       <button id="btn-liquidaciones" type="button">Cargar liquidaciones</button>
-      <pre id="liquidaciones-output"></pre>
+      <pre id="liquidaciones-output" aria-live="polite" data-state="idle"></pre>
     </section>
   </main>
   <script src="app.js"></script>

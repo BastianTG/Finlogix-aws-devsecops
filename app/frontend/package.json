@@ -1,0 +1,11 @@
+{
+  "name": "finlogix-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frontend LogixPortal (FinLogix Austral)",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "start": "node dev-server.js"
+  },
+  "license": "UNLICENSED"
+}
