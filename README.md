@@ -11,7 +11,6 @@ Finlogix-aws-devsecops/
 │   ├── backend/     # API Node.js (sin dependencias externas)
 │   └── frontend/    # SPA estática servida por nginx no-root
 ├── infra/           # Plantillas CloudFormation
-├── docs/            # Documentación (pendiente)
 ├── .github/
 │   └── workflows/   # Pipeline DevSecOps (GitHub Actions)
 └── README.md
@@ -51,8 +50,11 @@ Abrir <http://localhost:8080>.
    copy .env.example .env
    npm start
    ```
-2. Frontend: servir `app/frontend/src` con cualquier servidor estático y apuntar
-   las llamadas a la API al backend (o usar el contenedor nginx con `BACKEND_URL`).
+2. Frontend, en otra terminal:
+   ```bash
+   cd app/frontend
+   npm run dev      # http://localhost:8080
+   ```
 
 ## Seguridad
 
@@ -61,7 +63,20 @@ Abrir <http://localhost:8080>.
 - Secretos vía variables de entorno; `.env` fuera de control de versiones.
 - `AUTH_SECRET` obligatorio en producción.
 - Rate limiting en login y validación/límite de body.
-- Pipeline DevSecOps con 3 gates (Gitleaks, cfn-lint/Checkov, Trivy) en `.github/workflows/`. Secretos requeridos en GitHub: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`.
-- Infraestructura en `infra/templates/`: VPC en 2 AZ, ALB, 2 nodos en subredes privadas, Secrets Manager, S3 y CloudTrail.
-- Las claves de los usuarios `demo` y `andes` las genera AWS. Se leen con `aws secretsmanager get-secret-value --secret-id <ARN>` (ARN en los outputs del stack).
-- Pendiente: desplegar y validar en AWS Academy; HTTPS y WAF.
+- Pendiente: HTTPS y WAF.
+
+## Despliegue en AWS
+
+Infraestructura en `infra/templates/`: VPC en 2 AZ, ALB, 2 nodos en subredes
+privadas, ECR, Secrets Manager, S3 y CloudTrail.
+
+1. Iniciar el laboratorio de AWS Academy.
+2. En GitHub, *Settings → Secrets and variables → Actions*, crear
+   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` y `AWS_SESSION_TOKEN`
+   (caducan con cada sesión del laboratorio).
+3. Hacer push a `main`. El pipeline (`.github/workflows/`) ejecuta las pruebas y
+   los 3 gates (Gitleaks, cfn-lint/Checkov, Trivy) y, si todos pasan, despliega.
+4. La URL del portal aparece en el resumen de la ejecución.
+
+Las claves de los usuarios `demo` y `andes` las genera AWS. Se leen con
+`aws secretsmanager get-secret-value --secret-id <ARN>` (ARN en los outputs del stack).

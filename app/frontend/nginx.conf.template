@@ -71,12 +71,6 @@ http {
       proxy_send_timeout 30s;
     }
 
-    # Caché para assets estáticos versionados
-    location /assets/ {
-      expires 30d;
-      add_header Cache-Control "public, immutable";
-    }
-
     # Rutas de la aplicación frontend (fallback SPA)
     location / {
       try_files $uri $uri/ /index.html;

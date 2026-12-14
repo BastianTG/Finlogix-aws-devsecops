@@ -88,7 +88,7 @@ Copiar `.env.example` a `.env` para desarrollo local.
 ## Ejecutar en local
 
 ```bash
-cd C:\Finlogix-aws-devsecops\app\backend
+cd app/backend
 npm start        # o: npm run dev
 ```
 

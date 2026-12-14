@@ -24,7 +24,8 @@ frontend/
 |---------------|--------------------------|-----------------------------------------------|
 | `BACKEND_URL` | `http://127.0.0.1:3000`  | Destino del proxy de `/api/` hacia el backend |
 
-Copiar `.env.example` a `.env` y ajustar según el entorno.
+`.env.example` documenta la variable. Ni nginx ni `dev-server.js` leen un archivo
+`.env`: se define en la terminal o con `docker run -e` / `--env-file`.
 
 ## Desarrollo local sin Docker
 
