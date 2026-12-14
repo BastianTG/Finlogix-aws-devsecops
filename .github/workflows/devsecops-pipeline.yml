@@ -85,7 +85,8 @@ jobs:
   deploy:
     name: Despliegue en AWS
     needs: [gitleaks, iac, tests, trivy]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Este repositorio es el anterior: ejecuta pruebas y gates, pero no despliega.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository != 'BastianTG/Finlogix-aws-devsecops'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-finlogix
